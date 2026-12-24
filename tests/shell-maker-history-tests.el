@@ -47,6 +47,51 @@
                  "hello<shell-maker-end-of-prompt>world<shell-maker-something>")))
     (should (equal result '("hello" . "world")))))
 
+;;; :history given to :execute-command
+
+(defun shell-maker-history-test--submitted-histories (omit-history)
+  "Submit two commands and return the `:history' each was given.
+OMIT-HISTORY is passed to `make-shell-maker-config'."
+  (let* ((shell-maker-root-path
+          (file-name-as-directory (make-temp-file "shell-maker-history" t)))
+         (histories)
+         (config (make-shell-maker-config
+                  :name "omit-history-test"
+                  :omit-history omit-history
+                  :execute-command
+                  (lambda (command shell)
+                    (push (map-elt shell :history) histories)
+                    (funcall (map-elt shell :write-output) (upcase command))
+                    (funcall (map-elt shell :finish-output) t))))
+         (buffer))
+    (unwind-protect
+        (progn
+          (shell-maker-define-major-mode config)
+          (setq buffer (shell-maker-start config t nil t))
+          (with-current-buffer buffer
+            (shell-maker-submit :input "one")
+            (shell-maker-submit :input "two"))
+          (nreverse histories))
+      (when buffer
+        (let ((kill-buffer-query-functions nil))
+          (kill-buffer buffer)))
+      (delete-directory shell-maker-root-path t))))
+
+(ert-deftest shell-maker-history-test-execute-command-gets-history ()
+  "The second command is given the first exchange."
+  (should (equal (mapcar (lambda (history)
+                           (mapcar (lambda (exchange)
+                                     (cons (substring-no-properties (car exchange))
+                                           (substring-no-properties (cdr exchange))))
+                                   history))
+                         (shell-maker-history-test--submitted-histories nil))
+                 '(nil (("one" . "ONE"))))))
+
+(ert-deftest shell-maker-history-test-omit-history ()
+  "With `:omit-history' no command is given any."
+  (should (equal (shell-maker-history-test--submitted-histories t)
+                 '(nil nil))))
+
 ;;; shell-maker--extract-history
 
 (defun shell-maker-history-test--marker (text)

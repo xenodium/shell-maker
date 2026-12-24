@@ -119,13 +119,19 @@ or an absolute path like \"/usr/local/bin/curl\"."
 
 (cl-defstruct
     shell-maker-config
+  "Configuration of a shell.
+
+Set OMIT-HISTORY when EXECUTE-COMMAND makes no use of `:history'.
+Collecting it copies every past exchange out of the buffer on each
+submit, a noticeable pause once the buffer grows to megabytes."
   name
   prompt
   prompt-regexp
   validate-command
   execute-command
   on-command-finished
-  redact-log-output)
+  redact-log-output
+  omit-history)
 
 (defvar-local shell-maker--busy nil)
 
@@ -2334,10 +2340,11 @@ Of the form:
   (let* ((request-id (shell-maker--increment-request-id))
          (shell-buffer (shell-maker-buffer shell-maker--config))
          (executor (shell-maker-config-execute-command config))
-         (history (butlast
-                   (with-current-buffer shell-buffer
-                     (shell-maker--extract-history
-                      (shell-maker-prompt-regexp config)))))
+         (history (unless (shell-maker-config-omit-history config)
+                    (butlast
+                     (with-current-buffer shell-buffer
+                       (shell-maker--extract-history
+                        (shell-maker-prompt-regexp config))))))
          (full-output))
     (funcall executor input
              ;; shell attributes exposed to command executors.
