@@ -254,6 +254,34 @@ See https://github.com/xenodium/shell-maker/issues/49"
             (should (equal (ring-ref comint-input-ring 0) "日本語"))))
       (delete-directory shell-maker-root-path t))))
 
+;;; shell-maker-search-history
+
+(ert-deftest shell-maker-history-test-search-newest-first ()
+  "Candidates are offered newest first, without repeats."
+  (let ((shell-maker--config (make-shell-maker-config :name "search-test"))
+        (offered))
+    (with-temp-buffer
+      (setq major-mode (shell-maker-major-mode shell-maker--config))
+      (setq-local comint-input-ring (make-ring 10))
+      (seq-do (lambda (input)
+                (ring-insert comint-input-ring input))
+              '("bbb" "a" "" "cc" "a"))
+      (cl-letf (((symbol-function 'comint-line-beginning-position) #'point-min)
+                ((symbol-function 'completing-read)
+                 (lambda (_prompt collection &rest _)
+                   ;; Completion UIs query from the minibuffer, where
+                   ;; `comint-input-ring' isn't the shell's.
+                   (with-temp-buffer
+                     (setq offered
+                           (funcall (completion-metadata-get
+                                     (completion-metadata "" collection nil)
+                                     'display-sort-function)
+                                    (all-completions "" collection))))
+                   "cc")))
+        (shell-maker-search-history))
+      (should (equal offered '("a" "cc" "bbb")))
+      (should (equal (buffer-string) "cc")))))
+
 ;;; shell-maker-files-path
 
 (ert-deftest shell-maker-history-test-files-path ()

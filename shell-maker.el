@@ -471,10 +471,8 @@ Of the form:
                   (ring-elements comint-input-ring))))
          (candidate (completing-read
                      "History: "
-                     ;; `ring-elements' returns items newest first.  Say
-                     ;; so via completion metadata, otherwise completion
-                     ;; UIs apply their own sort (vertico, for example,
-                     ;; re-sorts by length and then alphabetically).
+                     ;; Keep newest first, as completion UIs may re-sort
+                     ;; otherwise.
                      (lambda (string pred action)
                        (if (eq action 'metadata)
                            '(metadata (display-sort-function . identity)
