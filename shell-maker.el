@@ -125,7 +125,8 @@ or an absolute path like \"/usr/local/bin/curl\"."
   validate-command
   execute-command
   on-command-finished
-  redact-log-output)
+  redact-log-output
+  files-dir-name)
 
 (defvar-local shell-maker--busy nil)
 
@@ -2048,9 +2049,18 @@ Elsewhere, return the default name.  For example, with CONFIG named
    "history"))
 
 (defun shell-maker-files-path (config)
-  "Get shell internal files path from CONFIG."
-  (expand-file-name (concat
-                     (file-name-as-directory
+  "Get shell internal files path from CONFIG.
+
+The directory is named after CONFIG's files-dir-name, defaulting to its
+downcased name.  For example, with name \"Agent\":
+
+  files-dir-name nil           => \"/home/user/.emacs.d/agent/\"
+  files-dir-name \"agent-shell\" => \"/home/user/.emacs.d/agent-shell/\""
+  (expand-file-name (file-name-as-directory
+                     (or
+                      ;; Shells started before files-dir-name existed hold
+                      ;; a config without it, which signals on access.
+                      (ignore-errors (shell-maker-config-files-dir-name config))
                       (downcase (shell-maker-config-name config))))
                     shell-maker-root-path))
 

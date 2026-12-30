@@ -185,6 +185,27 @@ See https://github.com/xenodium/shell-maker/issues/49"
             (should (equal (ring-ref comint-input-ring 0) "日本語"))))
       (delete-directory shell-maker-root-path t))))
 
+;;; shell-maker-files-path
+
+(ert-deftest shell-maker-history-test-files-path ()
+  "Files live under files-dir-name when given, or the downcased name."
+  (let ((shell-maker-root-path "/root/"))
+    (should (equal (shell-maker-files-path
+                    (make-shell-maker-config :name "Agent"))
+                   (expand-file-name "/root/agent/")))
+    (should (equal (shell-maker-history-file-path
+                    (make-shell-maker-config :name "Agent"
+                                             :files-dir-name "agent-shell"))
+                   (expand-file-name "/root/agent-shell/history")))))
+
+(ert-deftest shell-maker-history-test-files-path-older-config ()
+  "Configs created before files-dir-name existed use the downcased name."
+  (let ((shell-maker-root-path "/root/"))
+    (should (equal (shell-maker-files-path
+                    ;; Every slot but the last, files-dir-name.
+                    (record 'shell-maker-config "Agent" nil nil nil nil nil nil))
+                   (expand-file-name "/root/agent/")))))
+
 (provide 'shell-maker-history-tests)
 
 ;;; shell-maker-history-tests.el ends here
