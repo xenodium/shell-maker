@@ -79,18 +79,42 @@ OMIT-HISTORY is passed to `make-shell-maker-config'."
 
 (ert-deftest shell-maker-history-test-execute-command-gets-history ()
   "The second command is given the first exchange."
-  (should (equal (mapcar (lambda (history)
-                           (mapcar (lambda (exchange)
-                                     (cons (substring-no-properties (car exchange))
-                                           (substring-no-properties (cdr exchange))))
-                                   history))
-                         (shell-maker-history-test--submitted-histories nil))
+  (should (equal (seq-map (lambda (history)
+                            (seq-map (lambda (exchange)
+                                       (cons (substring-no-properties (car exchange))
+                                             (substring-no-properties (cdr exchange))))
+                                     history))
+                          (shell-maker-history-test--submitted-histories nil))
                  '(nil (("one" . "ONE"))))))
 
 (ert-deftest shell-maker-history-test-omit-history ()
   "With `:omit-history' no command is given any."
   (should (equal (shell-maker-history-test--submitted-histories t)
                  '(nil nil))))
+
+(ert-deftest shell-maker-history-test-omit-history-older-config ()
+  "Configs created before omit-history existed can still submit."
+  (let* ((shell-maker-root-path
+          (file-name-as-directory (make-temp-file "shell-maker-history" t)))
+         (submitted)
+         ;; Only the slots before omit-history.
+         (config (record 'shell-maker-config "older-config-test" nil nil nil
+                         (lambda (command shell)
+                           (push command submitted)
+                           (funcall (map-elt shell :finish-output) t))
+                         nil nil nil))
+         (buffer))
+    (unwind-protect
+        (progn
+          (shell-maker-define-major-mode config)
+          (setq buffer (shell-maker-start config t nil t))
+          (with-current-buffer buffer
+            (shell-maker-submit :input "one"))
+          (should (equal submitted '("one"))))
+      (when buffer
+        (let ((kill-buffer-query-functions nil))
+          (kill-buffer buffer)))
+      (delete-directory shell-maker-root-path t))))
 
 ;;; shell-maker--extract-history
 
@@ -247,7 +271,7 @@ See https://github.com/xenodium/shell-maker/issues/49"
   "Configs created before files-dir-name existed use the downcased name."
   (let ((shell-maker-root-path "/root/"))
     (should (equal (shell-maker-files-path
-                    ;; Every slot but the last, files-dir-name.
+                    ;; Only the slots before files-dir-name.
                     (record 'shell-maker-config "Agent" nil nil nil nil nil nil))
                    (expand-file-name "/root/agent/")))))
 

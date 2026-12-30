@@ -2350,7 +2350,10 @@ Of the form:
   (let* ((request-id (shell-maker--increment-request-id))
          (shell-buffer (shell-maker-buffer shell-maker--config))
          (executor (shell-maker-config-execute-command config))
-         (history (unless (shell-maker-config-omit-history config)
+         (history (unless
+                      ;; Shells started before omit-history existed hold
+                      ;; a config without it, which signals on access.
+                      (ignore-errors (shell-maker-config-omit-history config))
                     (butlast
                      (with-current-buffer shell-buffer
                        (shell-maker--extract-history
